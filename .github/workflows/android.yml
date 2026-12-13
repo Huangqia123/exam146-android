@@ -1,0 +1,87 @@
+name: android-apk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: 校验内嵌页面
+        run: |
+          test -s app/index.html
+          echo "app/index.html = $(wc -c < app/index.html) 字节"
+          grep -q "</html>" app/index.html
+          grep -q "网络控制台" app/index.html
+
+      - name: 固定 debug 签名（升级不撞签名）
+        run: |
+          mkdir -p ~/.android
+          cp ci/debug.keystore ~/.android/debug.keystore
+          chmod 600 ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android | head -5
+
+      - name: 装 Capacitor 安卓壳并同步
+        working-directory: mobile
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+
+      - name: 写入版本号
+        run: |
+          python3 - <<'EOF'
+          import re, os
+          p = 'mobile/android/app/build.gradle'
+          s = open(p, encoding='utf-8').read()
+          n = os.environ['GITHUB_RUN_NUMBER']
+          s = re.sub(r'versionCode\s+\d+', 'versionCode %s' % n, s, count=1)
+          s = re.sub(r'versionName\s+"[^"]*"', 'versionName "1.0.%s"' % n, s, count=1)
+          open(p, 'w', encoding='utf-8').write(s)
+          print([l.strip() for l in s.splitlines() if 'version' in l][:4])
+          EOF
+
+      - name: Gradle 打 debug APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: 打印签名指纹
+        run: |
+          APK=$(ls mobile/android/app/build/outputs/apk/debug/*.apk | head -1)
+          $ANDROID_HOME/build-tools/*/apksigner verify --print-certs "$APK" | head -6 || true
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: exam146-apk-${{ github.run_number }}
+          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: 发布 Release（可直接在手机上下载）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: EXAM-146 控制台 · build ${{ github.run_number }}
+          body: |
+            Capacitor WebView 壳 + 内嵌控制台页面。
+            **固定 debug 签名**（ci/debug.keystore），同签名的旧版本可以覆盖安装。
+            本版 versionName 1.0.${{ github.run_number }}。
+          files: mobile/android/app/build/outputs/apk/debug/*.apk
