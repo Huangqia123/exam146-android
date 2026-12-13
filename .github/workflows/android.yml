@@ -44,17 +44,30 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: 写入版本号
+      - name: 版本号 + 强制使用仓库内固定签名
         run: |
           python3 - <<'EOF'
           import re, os
           p = 'mobile/android/app/build.gradle'
           s = open(p, encoding='utf-8').read()
           n = os.environ['GITHUB_RUN_NUMBER']
+          ws = os.environ['GITHUB_WORKSPACE']
           s = re.sub(r'versionCode\s+\d+', 'versionCode %s' % n, s, count=1)
           s = re.sub(r'versionName\s+"[^"]*"', 'versionName "1.0.%s"' % n, s, count=1)
+          if 'signingConfigs' not in s:
+              cfg = ('    signingConfigs {\n'
+                     '        fixed {\n'
+                     '            storeFile file("%s/ci/debug.keystore")\n'
+                     '            storePassword "android"\n'
+                     '            keyAlias "androiddebugkey"\n'
+                     '            keyPassword "android"\n'
+                     '        }\n'
+                     '    }\n') % ws
+              s = s.replace('    buildTypes {', cfg + '    buildTypes {', 1)
+              s = s.replace('    buildTypes {',
+                            '    buildTypes {\n        debug {\n            signingConfig signingConfigs.fixed\n        }', 1)
           open(p, 'w', encoding='utf-8').write(s)
-          print([l.strip() for l in s.splitlines() if 'version' in l][:4])
+          print([l.strip() for l in s.splitlines() if 'versionCode' in l or 'versionName' in l or 'signingConfig' in l])
           EOF
 
       - name: Gradle 打 debug APK
@@ -66,7 +79,12 @@ jobs:
       - name: 打印签名指纹
         run: |
           APK=$(ls mobile/android/app/build/outputs/apk/debug/*.apk | head -1)
-          $ANDROID_HOME/build-tools/*/apksigner verify --print-certs "$APK" | head -6 || true
+          echo "=== apksigner ==="
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | head -8 || true
+          echo "=== keytool ==="
+          cd /tmp && rm -rf certchk && mkdir certchk && cd certchk && unzip -o -q "$GITHUB_WORKSPACE/$APK" META-INF/CERT.RSA
+          keytool -printcert -file META-INF/CERT.RSA | grep SHA256 | head -2
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
