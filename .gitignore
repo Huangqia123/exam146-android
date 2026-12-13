@@ -8,3 +8,6 @@ mobile/ios/
 _dist/
 *.apk
 *.aab
+
+# 固定 debug 签名（仅用于自装升级，不是发布签名）
+!ci/debug.keystore
