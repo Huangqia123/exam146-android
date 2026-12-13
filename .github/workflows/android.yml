@@ -23,13 +23,10 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: 取线上控制台页面
-        env:
-          PAGE_URL: https://aka.doubaocdn.com/s/M9rPMF69qM
+      - name: 校验内嵌页面
         run: |
-          mkdir -p app
-          curl -fsSL --retry 3 --retry-delay 2 -o app/index.html "$PAGE_URL"
-          echo "拉取到 $(wc -c < app/index.html) 字节"
+          test -s app/index.html
+          echo "app/index.html = $(wc -c < app/index.html) 字节"
           grep -q "</html>" app/index.html
           grep -q "网络控制台" app/index.html
 
