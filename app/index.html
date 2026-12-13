@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>EXAM-146 · 网络控制台 v4</title>
+<title>EXAM-146 · 网络控制台 v7</title>
 <style>
   :root{
     --bg:#070a08; --panel:#0c1210; --line:#1b2a21;
@@ -163,6 +163,8 @@
     text-decoration:none;cursor:pointer;border:1px solid #2c6b48;background:linear-gradient(180deg,#16301f,#0f1d16);color:#a8f0c6;}
   .btn:hover{background:#1b3a26;}
   .btn.ghost{border-color:#2b3d33;background:transparent;color:#7c9a89;}
+  .btn.wide{display:block;flex:0 0 auto;width:100%;font-size:11px;}
+  .pad8{padding:7px 10px 4px;}
   .empty{padding:22px 16px;text-align:center;font-size:11.5px;line-height:1.9;color:#7c9a89;}
   .empty b{color:var(--amber);}
 
@@ -231,7 +233,7 @@
 <header>
   <div class="bar">
     <span class="dot"></span>
-    <h1>EXAM-146 // 网络控制台 v4</h1>
+    <h1>EXAM-146 // 网络控制台 v7</h1>
     <span class="tag blue">GitHub OAuth 演练</span>
     <span class="tag">真实网络 · IP/DNS/延迟</span>
     <span class="spacer"></span>
@@ -246,7 +248,7 @@
       <span class="name">user@exam — /home/user — devctl</span>
     </div>
     <div id="term">
-      <div class="ln k">EXAM-146 网络控制台 v4 · 终端 + 虚拟屏幕</div>
+      <div class="ln k">EXAM-146 网络控制台 v7 · 终端 + 虚拟屏幕</div>
       <div class="ln dim"><b>help</b> 看命令；<b>open github</b> 走 OAuth 演练；<b>video</b> 播屏内 MP4；<b>open douyin</b> 刷内容。</div>
       <div class="ln">&nbsp;</div>
       <div id="line">
@@ -274,7 +276,7 @@
         <div class="status">
           <span id="clock">--:--</span>
           <span class="sp"></span>
-          <span id="netlabel" style="opacity:.75">模拟网络</span>
+          <span id="netlabel" style="opacity:.75">设备网络 · 真实请求</span>
           <span class="bars"><i></i><i></i><i></i><i></i></span>
           <span class="batt"></span>
         </div>
@@ -454,6 +456,20 @@ function renderDock(){
     '<span data-act="open-douyin">▤ 抖音</span><span data-act="net">⇅ 网络</span>';
 }
 
+/* 真实打开：APK 里用系统浏览器/Custom Tabs，桌面用新标签页 */
+function realBrowser(){
+  try{
+    if(typeof Capacitor!=='undefined' && Capacitor.Plugins && Capacitor.Plugins.Browser) return Capacitor.Plugins.Browser;
+  }catch(e){}
+  return null;
+}
+function openReal(url,name){
+  const B=realBrowser();
+  if(B && B.open){ B.open({url}); out('→ 系统浏览器打开真实 '+name+'：'+url,'ok'); return; }
+  window.open(url,'_blank','noopener');
+  out('→ 新标签页打开 '+name+'：'+url,'dim');
+}
+
 function renderScreen(){
   renderDock();
   if(ui.app==='home'){ screenBody.innerHTML=homeHTML(); return; }
@@ -461,21 +477,25 @@ function renderScreen(){
   if(ui.app==='github'){ screenBody.innerHTML=githubHTML(); return; }
   if(ui.app==='video'){ screenBody.innerHTML=videoHTML(); bindVideo(); return; }
   if(ui.app==='kuaishou'){
-    screenBody.innerHTML='<div class="app-title"><b>快手</b><small>未接入</small></div>'+
-      '<div class="empty">图标是官方的，功能不是硬编的。<br><b>没有 client_id / client_secret</b> 就不做假界面。<br><br>'+
-      '要真连：开放平台建应用 → 服务端签名换 token → 本地 bridge 代请求。</div>';
+    screenBody.innerHTML='<div class="app-title"><b>快手</b><small>官方站点 · 真实浏览</small></div>'+
+      '<div class="pad8"><span class="btn wide" data-act="real-kuaishou">用系统浏览器打开 kuaishou.com</span></div>'+
+      '<div class="empty">这个壳里不重造快手。<br>点上面按钮，走设备自己的浏览器和登录态，<br>看到的就是全部真实内容。<br><br>'+
+      '<b>为什么不在壳里内嵌</b>：快手的页面禁止被 iframe 嵌入（CSP/X-Frame-Options），<br>开放平台的内容接口要企业资质 + 服务端签名，绕不过。</div>';
     return;
   }
   if(ui.app==='doubao'){
-    screenBody.innerHTML='<div class="app-title"><b>豆包</b><small>当前对话</small></div>'+
-      '<div class="empty">你正在跟我说话。<br>左边敲命令，右边看结果。</div>';
+    screenBody.innerHTML='<div class="app-title"><b>豆包</b><small>官方站点 · 真实对话</small></div>'+
+      '<div class="pad8"><span class="btn wide" data-act="real-doubao">用系统浏览器打开 doubao.com</span></div>'+
+      '<div class="empty">要真对话，就去真的豆包。<br>登录（扫码或手机号）在官方页面里由你自己完成——<br>'+
+      '<b>我不收手机号、不代收验证码</b>，那属于账号凭据，谁转交谁担责。<br><br>'+
+      '这个壳负责的是终端、探测和入口；聊天请对真身说。</div>';
     return;
   }
   /* settings */
   screenBody.innerHTML='<div class="app-title"><b>设置</b><small>网络 / 屏幕 / 授权</small></div>'+
     '<div class="pm"><b>网络</b>　出口 IP、DNS、延迟走真实请求，见右侧卡片。</div>'+
     '<div class="pm"><b>屏幕</b>　本屏由本页渲染，不是远程投屏。</div>'+
-    '<div class="pm"><b>授权</b>　GitHub OAuth 未配置 client_id；抖音/快手未持密钥。</div>'+
+    '<div class="pm"><b>授权</b>　GitHub 真实 OAuth 已通（网页版 + relay）；抖音/快手只有官方站点浏览，无第三方内容接口。</div>'+
     '<div class="pm"><b>壁纸</b>　自然风景竖屏图，已托管到平台存储。</div>';
 }
 
@@ -496,7 +516,9 @@ function homeHTML(){
 
 /* ---------- 抖音 ---------- */
 function douyinHTML(){
-  const head=`<div class="dy-head">
+  const realBar=`<div class="pad8" style="display:flex;gap:6px">
+      <span class="btn" data-act="real-douyin" style="font-size:10px">打开真实抖音（系统浏览器）</span></div>`;
+  const head=realBar+`<div class="dy-head">
       <span class="dy-tab ${ui.tab==='fol'?'on':''}" data-tab="fol">关注</span>
       <span class="dy-tab ${ui.tab==='rec'?'on':''}" data-tab="rec">推荐</span>
       <span class="dy-tab ${ui.tab==='near'?'on':''}" data-tab="near">同城</span>
@@ -663,6 +685,9 @@ screenBody.addEventListener('click',e=>{
   if(a==='vfs'){ const v=document.getElementById('vd'); if(v){ v.requestFullscreen?.().catch(()=>toast('当前环境不支持全屏')); } }
   if(a==='oauth-run'){ runOAuth(); }
   if(a==='oauth-real'){ realOAuth(); }
+  if(a==='real-douyin'){ openReal('https://www.douyin.com/','抖音'); }
+  if(a==='real-doubao'){ openReal('https://www.doubao.com/chat/','豆包'); }
+  if(a==='real-kuaishou'){ openReal('https://www.kuaishou.com/','快手'); }
 });
 document.getElementById('dock').addEventListener('click',e=>{
   const s=e.target.closest('[data-act]'); if(!s) return;
@@ -808,6 +833,7 @@ CMDS.help=()=>outLines([
   '文件   ls, ll, cd, pwd, cat, tree, du, df, stat, rm, mkdir, echo',
   '网络   net | net ip | net dns <域名> | net ping        （真实请求）',
   '应用   apps | open <douyin|kuaishou|doubao|github|video|settings>',
+  '真实站 web <douyin|doubao|kuaishou|url>   用设备浏览器打开官方站点',
   '抖音   feed | search <词> | play <n> | login',
   '屏幕   video | home | back | fullscreen | rotate | screen',
   '授权   oauth（GitHub 授权码流程演练）',
@@ -937,6 +963,16 @@ CMDS.play=(a)=>{
 CMDS.video=()=>{ ui.videoPlaying=true; openApp('video'); out('▶ 屏内 MP4 开始播放','ok'); };
 CMDS.login=()=>{ ui.app='douyin'; ui.view='me'; renderScreen(); out('登录页：本页无登录态，不做假扫码。','warn'); };
 CMDS.oauth=()=>{ runOAuth(); };
+
+CMDS.web=(args)=>{
+  const m={douyin:'https://www.douyin.com/',doubao:'https://www.doubao.com/chat/',kuaishou:'https://www.kuaishou.com/'};
+  const k=(args[0]||'').toLowerCase();
+  const url=/^https?:\/\//.test(args[0]||'')?args[0]:m[k];
+  if(!url){ out('用法：web douyin | web doubao | web kuaishou | web https://…','warn'); return; }
+  out('→ 交给设备浏览器（带你自己的登录态）加载 '+url,'ok');
+  openReal(url, k||'目标站点');
+  out('  这条是真跳转，不是我画的界面；内容全不全取决于对方站点给你多少。','dim');
+};
 CMDS.home=()=>{ ui.app='home'; renderScreen(); out('屏幕已回桌面','ok'); };
 CMDS.back=()=>{ if(ui.app==='douyin'&&ui.view!=='feed'){ui.view='feed';}else{ui.app='home';} renderScreen(); };
 CMDS.fullscreen=()=>toggleFullscreen();
