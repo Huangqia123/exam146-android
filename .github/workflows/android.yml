@@ -1,0 +1,64 @@
+name: android-apk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: 取线上控制台页面
+        env:
+          PAGE_URL: https://aka.doubaocdn.com/s/M9rPMF69qM
+        run: |
+          mkdir -p app
+          curl -fsSL --retry 3 --retry-delay 2 -o app/index.html "$PAGE_URL"
+          echo "拉取到 $(wc -c < app/index.html) 字节"
+          grep -q "</html>" app/index.html
+          grep -q "网络控制台" app/index.html
+
+      - name: 装 Capacitor 安卓壳并同步
+        working-directory: mobile
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+
+      - name: Gradle 打 debug APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: exam146-apk
+          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: 发布 Release（可直接在手机上下载）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: EXAM-146 控制台 · build ${{ github.run_number }}
+          body: |
+            自动构建：Capacitor WebView 壳 + 内嵌控制台页面。
+            debug 签名，可直接安装；构建号 ${{ github.run_number }}。
+          files: mobile/android/app/build/outputs/apk/debug/*.apk
