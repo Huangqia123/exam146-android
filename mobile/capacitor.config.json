@@ -1,0 +1,12 @@
+{
+  "appId": "com.huangqia.exam146",
+  "appName": "EXAM-146 控制台",
+  "webDir": "../app",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

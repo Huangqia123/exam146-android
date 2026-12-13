@@ -1,0 +1,9 @@
+{
+  "name": "EXAM-146 控制台",
+  "slug": "exam146",
+  "appId": "com.huangqia.exam146",
+  "platforms": [
+    "android"
+  ],
+  "version": "1.0.0"
+}
